@@ -1,0 +1,48 @@
+[Unit]
+Description=Hibacu FastAPI Backend
+After=network.target postgresql.service redis.service
+Wants=postgresql.service redis.service
+StartLimitIntervalSec=300
+StartLimitBurst=10
+
+[Service]
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/Hibacu/backend
+Environment="PATH=/home/ubuntu/Hibacu/backend/venv/bin"
+EnvironmentFile=/home/ubuntu/Hibacu/backend/.env
+
+# Graceful shutdown configuration
+TimeoutStartSec=60
+TimeoutStopSec=30
+
+# Gunicorn with proper worker sizing and graceful shutdown
+ExecStart=/home/ubuntu/Hibacu/backend/venv/bin/python3 -m gunicorn app.main:app \
+    --worker-class uvicorn.workers.UvicornWorker \
+    --workers 4 \
+    --bind 0.0.0.0:8000 \
+    --timeout 60 \
+    --graceful-timeout 10 \
+    --keep-alive 5 \
+    --max-requests 1000 \
+    --max-requests-jitter 100 \
+    --access-logfile /var/log/hibacu/access.log \
+    --error-logfile /var/log/hibacu/error.log \
+    --log-level info
+
+# Restart policies
+Restart=on-failure
+RestartSec=5
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+# Security hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/home/ubuntu/Hibacu/backend/uploads
+ReadWritePaths=/home/ubuntu/Hibacu/backend/receipts
+ReadWritePaths=/var/log/hibacu
+
+[Install]
+WantedBy=multi-user.target
